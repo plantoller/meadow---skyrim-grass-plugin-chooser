@@ -1,5 +1,11 @@
 # Meadow – Grass Plugin Chooser 1.0.1
 
+## [📖 Read the Meadow 1.0.1 User Guide](docs/Meadow_1.0.1_User_Guide.md)
+
+**[Download the offline HTML guide](https://github.com/plantoller/meadow---skyrim-grass-plugin-chooser/raw/refs/heads/main/docs/Meadow_1.0.1_User_Guide.html)** · [Player releases](https://github.com/plantoller/meadow---skyrim-grass-plugin-chooser/releases)
+
+Start with MO2 setup, compare grass overrides, explore terrain and export your first patch. Open the downloaded HTML file in any browser to read offline.
+
 Windows x64 · Skyrim SE/AE · Mod Organizer 2 · [Nexus Mods 203933](https://www.nexusmods.com/skyrimspecialedition/mods/203933)
 
 Compare grass overrides, preview terrain and export edited Landscape Texture grass lists to a new ESL-flagged ESP. Keep the original grass plugins and assets enabled.

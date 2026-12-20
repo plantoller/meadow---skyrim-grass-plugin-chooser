@@ -1,5 +1,13 @@
 # Build Meadow 1.0.1 for Windows x64
 
+> [!IMPORTANT]
+> **For developers and reviewers only.**
+>
+> Regular users do not need to build Meadow from source.
+> The Windows release already includes all required dependencies.
+> Simply download the player release, extract it, and launch
+> Meadow.exe through Mod Organizer 2.
+
 Use a clean source checkout. The app/BUILD.md file is preserved as shipped. Use the commands here for the icon-enabled build. The plain single-file Go command in the player notes omits the icon.
 
 Install Go 1.23.5, x64 Python 3.12 with pip and the Windows py launcher, plus MinGW-w64 windres on PATH. Download the [official Windows x64 embedded CPython 3.12.10 ZIP](https://www.python.org/ftp/python/3.12.10/python-3.12.10-embed-amd64.zip) to Downloads. Keep that download outside the output folder. Run this block in PowerShell at the repository root.
