@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
-// Meadow 1.5, 2026-12-19. JavaScript adaptation of panthuncia/FasterNGIO
+// Meadow 1.0.1, 2026-12-20. JavaScript adaptation of panthuncia/FasterNGIO
 // 5a1bff6: VanillaPlacement.cpp, Placement.cpp, PlacementCommon.h, CellCache.cpp.
 // One independent RNG per complete cell. Never clip before all draws and quadrant caps.
 'use strict'
@@ -95,6 +95,8 @@ function coverage(stack,x,y,filters,variant){
 function run(input,variant,capture,probe){
  let {cells,grasses,refs,changes,min,max,cutoff,water,box}=input
  let result={filtered:0,n:0,center:0,limited:false,missing:0,slopeSkip:0,waterSkip:0,capped:0,total:0,groups:{}}
+ // Local diagnostics observe the existing decisions without consuming random draws.
+ if(input.local)result.trace={}
  let saved=0,checks=0
  cutoff=F(cutoff)
  for(let cell of cells){
@@ -118,15 +120,23 @@ function run(input,variant,capture,probe){
  let g=grasses[id];if(!g)continue
  if(used++>max){result.limited=true;break}
  if(g.skip){result.missing++;continue}
+ const trace=input.local?(result.trace[id]??={eligible:0,rejected:0,passed:0}):null
  let d=on.map(b=>b?F(g.density*F(.01)):0)
- if(F(d.reduce((a,b)=>F(a+b),0)/9)<cutoff)continue
+ if(F(d.reduce((a,b)=>F(a+b),0)/9)<cutoff){if(trace)trace.density=true;continue}
  let side=min&&g.position>0?Math.min(Math.floor(F(512/min)),Math.floor(F(512/g.position))):0
- if(!side||!g.density)continue
+ if(!side||!g.density){if(trace)trace.spacing=true;continue}
  checks+=side*side
  if(checks>12000000)throw Error('Placement exceeds the preview memory budget. Increase iMinGrassSize.')
  let step=F(512/side),stride=F(2/side)
  let list=groups.get(id)||[];groups.set(id,list)
  const cos=t=>F(Math.cos(F(F(t*F(Math.PI))/180))),low=cos(g.low),high=cos(g.high)
+ if(trace&&trace.checked!==true){
+  trace.checked=true
+  for(let x=1;x<7;x++)for(let y=1;y<7;y++)for(let dx of [.3,.7]){
+   const nz=surface(cell,(x+dx)*128,(y+.5)*128)[3]
+   if(nz>=high&&nz<=low)trace.eligible++
+  }
+ }
  for(let j=0;j<side;j++){
  let v=F((j+.5)*stride),iy=Math.min(1,v|0),ty=F(v-iy)
  for(let i=0;i<side;i++){
@@ -137,7 +147,9 @@ function run(input,variant,capture,probe){
  const y=quant(F(F(cy+F((j+.5)*step))+F(random()*step*.5)),by)
  let [z,X,Y,Z,luma]=surface(cell,x,y)
  if(water&&!waterOK(z,cell.water,g)){result.waterSkip++;continue}
- if(Z<high||Z>low){result.slopeSkip++;continue}
+ const inside=trace&&x>=box[0]&&y>=box[1]&&x<box[2]&&y<box[3]
+ if(Z<high||Z>low){if(inside)trace.rejected++;result.slopeSkip++;continue}
+ if(inside)trace.passed++
  let shade=clamp(F(luma*F(F(1-g.color)+F(random()*g.color)))),rot=random(),height=random()
  let blade=[x,y,z,X,Y,Z,shade,rot,height]
  if(probe)probe(blade,id)

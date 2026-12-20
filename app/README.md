@@ -1,6 +1,6 @@
 # Meadow · Grass Plugin Chooser
 
-**Skyrim Special Edition / Anniversary Edition · Mod Organizer 2 · Windows x64 · 1.0**
+**Skyrim Special Edition / Anniversary Edition · Mod Organizer 2 · Windows x64 · 1.0.1**
 
 Compare grass assignments in plugin order, inspect meshes and textures, explore painted cells in Terrain Atlas and export an ESL-flagged ESP containing edited Landscape Texture overrides.
 

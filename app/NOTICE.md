@@ -7,4 +7,4 @@ Meadow's integrated placement code is distributed under GPL-3.0-only. See COPYIN
 - The Windows launcher uses Go. See GO-LICENSE.txt.
 - The Windows distribution includes CPython 3.12.10, Pillow 12.2.0 and python-lz4 4.4.4. See runtime/LICENSE.txt and the licenses under the two runtime dist-info directories. Third-party components retain their respective licenses.
 
-Packaging note for Meadow 1.0: The embedded CPython standard library is extracted unchanged into runtime/Lib. The path file points to that directory. Application code and the original Windows executables are unchanged.
+Packaging note for Meadow 1.0.1: The embedded CPython standard library is extracted unchanged into runtime/Lib. The path file points to that directory. The original 1.0 Windows executables are unchanged. Preview scripts and UI files have been updated.

@@ -191,3 +191,13 @@ button.guide{border:0;background:transparent;text-align:left;color:#b5dd96;curso
 .brushLink small{display:block;margin-top:3px}
 .brushLink span:last-child{color:#bce696;white-space:nowrap}
 #chosen .fromDetails{background:#31483a;box-shadow:inset 3px 0 #bce696;border-radius:5px;padding-left:6px}
+
+#plot>.row{flex-wrap:wrap}
+#plotName{min-width:110px}
+#plotNote,#plotStatus,.slopeHelp{font-size:12px;line-height:1.55}
+.slopeHelp{margin:8px 0;color:#c0d2cd}
+.slopeHelp summary{cursor:pointer;color:#cdf4aa;padding:5px 0}
+#plotList label{overflow-wrap:anywhere}
+#plotList label:has(input:disabled){cursor:default}
+#plotList .warn{color:#ffcc8e}
+#plotStatus{color:#c6efad}

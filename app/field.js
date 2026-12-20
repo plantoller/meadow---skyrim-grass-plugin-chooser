@@ -80,28 +80,85 @@ const Field=(()=>{
  }else{cam.position.copy(dir).multiplyScalar(distance*Math.cos(pitch)).setZ(distance*Math.sin(pitch));cam.lookAt(0,0,.25)}
  renderer.render(scene,cam)
  }
- function ground(x,y){return shapePlot.selectedIndex===1?.32*x:shapePlot.selectedIndex===2?.48*Math.sin(x*.8)*Math.cos(y*.7):0}
+ // The worker and renderer share the same checkerboard triangles in game units.
+ function terrainGrid(mode){
+ const tan=d=>Math.tan(d*Math.PI/180)
+ const rise=Math.sqrt(tan(8)**2-tan(7)**2)
+ function axis(steps){
+  const z=[0]
+  for(const slope of steps)z.push(z.at(-1)+128*slope)
+  return z.map(v=>v-z[4])
+ }
+ // One ascending hillside with shallow shelves and lateral relief.
+ const crossGrade=Math.sqrt(tan(35)**2-tan(34)**2)
+ const hill=axis([tan(5),tan(5),tan(12),tan(22),tan(34),tan(27),tan(16),tan(10)])
+ const cross=axis([0,tan(4),-tan(7),0,crossGrade,-tan(5),tan(2),0])
+ const ax=axis([0,0,tan(2),tan(4),0,-tan(7),-tan(3),0])
+ const ay=axis([0,tan(2),0,-rise,0,tan(3),tan(1),0])
+ return Float32Array.from({length:81},(_,k)=>{
+  const i=k%9,j=Math.floor(k/9),x=(i-4)*128/U,y=(j-4)*128/U
+  return mode===1 ? hill[i]+cross[j] : mode===2 ? .67*Math.sin(x*.8)*Math.cos(y*.7)*U:ax[i]+ay[j]
+ })
+ }
+ let heights=terrainGrid(0)
+ function ground(x,y){
+  const u=4+x*U/128,v=4+y*U/128,i=Math.floor(u),j=Math.floor(v),a=u-i,b=v-j,k=i+j*9,h=heights
+  if((i+j)&1)return (a+b<=1?h[k]*(1-a-b)+h[k+1]*a+h[k+9]*b:h[k+10]*(a+b-1)+h[k+1]*(1-b)+h[k+9]*(1-a))/U
+  return (h[k]*(1-Math.max(a,b))+h[k+10]*Math.min(a,b)+(a>b?h[k+1]*(a-b):h[k+9]*(b-a)))/U
+ }
+ function plotGeometry(){
+  // Symmetric crop at +/-350 units preserves each intersected diagonal using extra edge splits.
+  const ticks=[-350,-290,-256,-222,-162,-128,-94,-34,0,34,94,128,162,222,256,290,350]
+  const vertices=[],uv=[],indices=[],N=ticks.length
+  for(let j=0;j<N;j++)for(let i=0;i<N;i++){
+   let x=ticks[i]/U,y=ticks[j]/U
+   vertices.push(x,y,ground(x,y));uv.push(x/10+.5,y/10+.5)
+   if(i===N-1||j===N-1)continue
+   const k=j*N+i,odd=(Math.floor(ticks[i]/128)+Math.floor(ticks[j]/128))&1
+   if(odd)indices.push(k,k+1,k+N,k+1,k+N+1,k+N)
+   else indices.push(k,k+1,k+N+1,k,k+N+1,k+N)
+  }
+  const geo=new T.BufferGeometry()
+  geo.setAttribute('position',new T.Float32BufferAttribute(vertices,3))
+  geo.setAttribute('uv',new T.Float32BufferAttribute(uv,2))
+  geo.setIndex(indices);geo.computeVertexNormals()
+  return geo
+ }
  async function localPreview(refs,n){
  if(!spacing.checkValidity()||!typeLimit.checkValidity())throw Error('Check spacing and type limit.')
- const ids=[],grasses={},copies={}
- for(const key of refs){
+ const ids=[],grasses={},all=new Map()
+ for(const [index,key] of refs.entries()){
   let g=G[G[key]?.winner]
+  const id=g?.id??key??('missing-'+index)
+  if(!all.has(id))all.set(id,{g:g||{id,name:'Unresolved reference #'+(index+1)},refs:0,poses:[],count:0,first:ids.length,reason:!g?.params?'Missing GRAS data':''})
+  all.get(id).refs++
   if(!g?.params)continue
-  ids.push(g.id);grasses[g.id]=g.params;copies[g.id]=(copies[g.id]||0)+1
+  ids.push(g.id);grasses[g.id]=g.params
  }
- const h=Float32Array.from({length:81},(_,i)=>ground((i%9-4)*128/U,(Math.floor(i/9)-4)*128/U)*U)
+ const h=heights
  let cutoff=lib.settings.ftexturepctthreshold
  let reply=await simulate({local:true,seed,cells:[{x:0,y:0,h,stride:9,layers:[[['plot',-1,[]]]]}],grasses,refs:{plot:ids},mode:'base',min:+spacing.value,max:+typeLimit.value,box:[162,162,862,862],point:[512,512],cutoff:cutoff>1?cutoff/100:cutoff})
  if(!reply||n!==epoch)return
  let r=unpackGroups(reply.shown,{x:.125,y:.125,base:0})
- for(let [id,item] of r.items)item.refs=copies[id]
+ for(const [id,item] of all){
+  const hit=r.items.get(id),d=r.trace?.[id]
+  if(hit)Object.assign(item,hit)
+  else if(!item.reason){
+   item.reason=item.first>+typeLimit.value?'Type limit reached':
+    !item.g.params.density?'Zero density':d?.density?'Below density threshold':
+    d?.spacing?'Spacing excludes all placements':
+    d?.eligible===0?'Slope requirements not met':
+    d?.rejected&&!d?.passed?'All sampled roots failed slope limits':'No instances in this sample'
+  }
+ }
+ r.items=all
  r.missing=ids.length!==refs.length
  return r
  }
  async function addGrass(g,poses,n,target=scene){
  let data=await api('model',{id:g.id,live:true})
  if(n!==epoch)return
- if(data.error)throw Error(data.error)
+ if(data.error||!data.shapes?.length)throw Error(data.error||'No supported mesh shapes')
  for(let s of data.shapes){
  let entry=data.images[s.tex]
  if(!entry?.png)throw Error(entry?.error||'Missing diffuse')
@@ -119,9 +176,8 @@ const Field=(()=>{
  async function rebuild(){
  cancelWorker?.();let n=++epoch;release();plotList.replaceChildren();plotStatus.textContent='Loading…'
  scene=new T.Scene();scene.background=new T.Color(0x333d40)
- let geo=new T.PlaneGeometry(10,10,80,80),pos=geo.attributes.position
- for(let i=0;i<pos.count;i++)pos.setZ(i,ground(pos.getX(i),pos.getY(i)))
- geo.computeVertexNormals()
+ heights=terrainGrid(shapePlot.selectedIndex)
+ let geo=plotGeometry()
  let mat=new T.MeshLambertMaterial({color:0x686c61,side:T.DoubleSide})
  scene.add(new T.Mesh(geo,mat),new T.AmbientLight(0xffffff,1.85))
  let sun=new T.DirectionalLight(0xffffff,1.8);sun.position.set(-3,-2,6);scene.add(sun)
@@ -141,21 +197,29 @@ const Field=(()=>{
  if(r.limited)warnings.push('Type limit reached')
  if(r.missing)warnings.push('Unresolved grass data')
  if(count>24000)warnings.push('Displaying 24,000')
- for(let {g,poses,refs} of dict.values()){
+ for(let {g,poses,refs,reason,count:placed} of dict.values()){
  if(n!==epoch)return
  let l=el('label'),cb=el('input'),p=g.params;cb.type='checkbox';cb.checked=!hidden.has(g.id)
  cb.onchange=()=>{cb.checked?hidden.delete(g.id):hidden.add(g.id);scene.children.filter(m=>m.userData.grass===g.id).forEach(m=>m.visible=cb.checked);draw()}
- l.append(cb,document.createTextNode(' '+g.name+(' ×'+refs)),el('small','',poses.length+' instances · Density '+p.density+' · Height ±'+Math.round(100*p.height)+'% · Slope '+p.low+'–'+p.high+'°'))
+ cb.disabled=!poses.length
+ if(cb.disabled)cb.checked=false
+ l.append(cb,document.createTextNode(' '+g.name+(refs>1?' ×'+refs:'')))
+ if(p){
+  l.append(el('small','',placed+' instances · Density '+p.density+' · Height ±'+Math.round(100*p.height)+'%'),
+   el('small','','Min Slope '+p.low+'° · Max Slope '+p.high+'°'),
+   el('small','','Fit to Slope: '+(p.flags&4?'Enabled':'Disabled')))
+ }
+ if(reason||poses.length<placed)l.append(el('small','warn',reason||'Display limit reached'))
  plotList.append(l)
  if(poses.length)try{await addGrass(g,poses,n)}catch(e){l.append(el('small','warn',e.message));warnings.push(g.name+' incomplete')}
  if(n!==epoch)return
  draw()
  }
- plotStatus.textContent=[count+' estimated placements',...warnings].join(' · ')
+ plotStatus.textContent=[[...dict.values()].filter(i=>i.count).length+' / '+dict.size+' types placed',count+' estimated placements',...warnings].join(' · ')
  }
  function run(){rebuild().catch(e=>plotStatus.textContent=e.message)}
  function open(){
- stop();site=null;distance=13
+ stop();site=null;distance=13;player=false;pitch=.59;angle=.42;drag=null;eye.textContent='Player view'
  plot.showModal()
  try{
  if(!renderer){renderer=new T.WebGLRenderer({canvas:plotView,antialias:true});cam=new T.PerspectiveCamera(52,1,.025,120);cam.up.set(0,0,1)}

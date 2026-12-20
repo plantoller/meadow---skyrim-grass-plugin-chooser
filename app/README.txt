@@ -1,4 +1,4 @@
-MEADOW 1.0   /   Grass Studio for Skyrim SE and AE
+MEADOW 1.0.1   /   Grass Studio for Skyrim SE and AE
 Windows x64 • Mod Organizer 2 • Experimental English build
 
 QUICK START
@@ -13,7 +13,7 @@ WORKFLOW
 4. Export patch creates one new ESL-flagged ESP with edited Landscape Texture overrides only. The original GRAS IDs are referenced in order. Keep all original grass plugins and assets enabled. Existing overrides use the winning GRAS in game. No model or texture checks run on export. Winning non-grass LTEX data is carried forward, including metadata and remapped FormIDs. Unknown fields stop the build. Use a new filename and check masters, GNAM counts and winning fields in SSEEdit. Put the output after its source mods. Regenerate any grass cache after confirming changes.
 
 GRASS PREVIEW
-Grass Preview uses the placement worker on four 512-unit patches surrounding a 10 × 10 m crop. One selected LTEX covers the whole area. A compact height grid simulates flat, sloped or rolling terrain. No world cells are loaded. Regenerate changes the seed. Original and Modified use the same starting seed. Local random sequences and height sampling can differ from full-cell results. Display limit 24,000.
+Grass Preview uses the placement worker on four 512-unit patches surrounding a 10 × 10 m crop. One selected LTEX covers the whole area. The ground mesh and root placement share the same height samples and triangle diagonals. No world cells are loaded. Regenerate changes the seed. Original and Modified use the same starting seed. Local random sequences and height sampling can differ from full-cell results. Display limit 24,000.
 
 CELL EXPLORER
 Open Terrain Atlas from the top bar. Click a cell, then Cell Explorer. A fixed 3 × 3 window shows available terrain. Only the active cell contains grass. Click a neighbor to switch without moving the camera. Hover for layer weights. Double-click to focus. Player view starts at the active cell center. Click to capture mouse look or left-drag if capture is unavailable. Scroll to adjust speed. Return to orbit for normal navigation. The 2K / 1K setting is a source texture ceiling. Above six active materials 2K falls back to 1K. Other quadrants can use the overview composite.
@@ -59,3 +59,8 @@ LTEX usage is a separate filter. Referenced means that the FormID occurs in at l
 Record Details shows one version or a comparison when several versions exist. Cell Explorer has a hover and keyboard focus guide on its launch button.
 
 In Grass Library, open Record Details → Referenced by. Select any brush to open its editor. Matching occurrences are highlighted. Counts include session edits and repeated references.
+
+1.0.1 PREVIEW GUIDE
+Gentle Terrain (0–8 degrees) includes horizontal patches. Natural Slope rises in one direction with local grades from 5 to 35 degrees. Rolling Hills spans about 5.7–27.8 degrees. GRAS Min Slope and Max Slope determine eligibility. Fit to Slope controls orientation. These controls affect the preview only.
+The list includes grass types with zero placements. Check the reason and try another preset or Regenerate. Repeated references share one row, with a multiplier. Changing the terrain cannot override a record's placement limits.
+Cell Explorer opens at 45 degrees from overhead. Crossing overhead reverses the horizontal heading to keep vertical objects upright. Press F in Orbit to reset and focus on the active cell.

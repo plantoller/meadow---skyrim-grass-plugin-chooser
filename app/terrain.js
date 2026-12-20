@@ -225,18 +225,20 @@ function geometry(){
  mesh.geometry.dispose();mesh.geometry=g
  lod.textContent=(n+1)+' × '+(n+1)+' samples / cell'
 }
+// Crossing overhead reverses the on-screen horizontal frame; keep +Z upright.
+function viewAngle(){return angle+(!eyeCam&&tilt<0?Math.PI:0)}
 function paint(rebuild=false){
  if(!mapBox.open||!rows||!scale)return
  let w=stage.clientWidth,h=stage.clientHeight;if(!w||!h)return
  if(rebuild)geometry()
  if(labels.width!==w||labels.height!==h){renderer.setSize(w,h,false);labels.width=w;labels.height=h}
- let a=Math.sin(angle),b=Math.cos(angle),z=focus?groundLevel(cx,cy)+orbitHeight:height(cx,cy)
+ let a=Math.sin(viewAngle()),b=Math.cos(viewAngle()),pitch=Math.abs(tilt),z=focus?groundLevel(cx,cy)+orbitHeight:height(cx,cy)
  cam.left=-w/2/scale;cam.right=-cam.left;cam.top=h/2/scale;cam.bottom=-cam.top
  let dist=focus?Math.max(12,2*Math.hypot(w,h)/scale):Math.max(500,2*Math.hypot(w,h)/scale)
  cam.far=focus?dist+48:400000
- cam.position.set(cx+dist*a*Math.sin(tilt),cy-dist*b*Math.sin(tilt),z+dist*Math.cos(tilt))
- cam.up.set(-a*Math.cos(tilt),b*Math.cos(tilt),Math.sin(tilt))
- cam.lookAt(cx,cy,z);cam.updateProjectionMatrix()
+ cam.position.set(cx+dist*a*Math.sin(pitch),cy-dist*b*Math.sin(pitch),z+dist*Math.cos(tilt))
+ cam.up.set(-a*Math.cos(tilt),b*Math.cos(tilt),Math.sin(pitch))
+ cam.lookAt(cx,cy,z);cam.updateProjectionMatrix();cam.updateMatrixWorld(true)
  let uniforms=mesh.material.uniforms
  let rgb=parseInt(hitColor.value.slice(1),16)
  uniforms.accent.value.set(rgb>>16,(rgb>>8)&255,rgb&255).divideScalar(255)
@@ -285,7 +287,7 @@ function paint(rebuild=false){
  icons.push([l,l+width,top,m]);c.fillStyle=rank===0?'#34291bf5':rank===1?'#10343df0':'#0b161ce8';c.fillRect(l,top,width,22);c.fillStyle=ink;c.fillText(text,l+7,top+15);break
  }
  }
- compass.style.transform='rotate('+(-angle)+'rad)'
+ compass.style.transform='rotate('+(-viewAngle())+'rad)'
 }
 function fit(){
  leave()
@@ -303,6 +305,7 @@ function nearest(x,y,test){
 function kv(root,key,value){let p=el('div','kv');p.append(el('small','',key),el('span','',value));root.append(p)}
 let pendingPlacement=false,resumePoint=null,grassGroup=null,generation=0,eyeCam=null,eyePitch=0,orbit=null,checks=new Map()
 function clearGrass(){
+
  generation++;Field.stop()
  if(grassGroup){
  scene.remove(grassGroup)
@@ -389,7 +392,7 @@ function captured(){return document.pointerLockElement===labels}
 function hint(){
  moveHint.textContent=eyeCam?
  (captured()?'Mouse look · Esc to release':'Click to look · Drag if mouse capture is unavailable')+' · WASD · '+speed.toFixed(1)+' m/s · V to orbit':
- 'WASD to move · R + drag to orbit · F to center · V to walk'
+ 'WASD to move · R + drag to orbit · F to reset view · V to walk'
 }
 function stopMoving(){
  held.clear();drag=null
@@ -405,7 +408,7 @@ function resetEye(){
 walk.onclick=()=>{
  if(eyeCam)resetEye()
  else{
- stopMoving();orbit=[cx,cy,angle];cx=selected[0]+.5;cy=selected[1]+.5;eyePitch=-.14
+ stopMoving();orbit=[cx,cy,angle];angle=viewAngle();cx=selected[0]+.5;cy=selected[1]+.5;eyePitch=-.14
  eyeCam=new T.PerspectiveCamera(68,1,.0004,12);eyeCam.up.set(0,0,1);walk.textContent='Orbit view';hint()
  }
  paint(true)
@@ -426,7 +429,7 @@ function advance(now){
  const key=k=>+held.has('Key'+k),f=key('W')-key('S'),r=key('D')-key('A'),z=key('E')-key('Q')
  const boost=held.has('ShiftLeft')||held.has('ShiftRight')?3:1
  let step=(eyeCam?speed*toCell:220/scale)*dt*boost/Math.max(1,Math.hypot(f,r))
- let x=cx+(r*Math.cos(angle)-f*Math.sin(angle))*step,y=cy+(r*Math.sin(angle)+f*Math.cos(angle))*step
+ const az=viewAngle();let x=cx+(r*Math.cos(az)-f*Math.sin(az))*step,y=cy+(r*Math.sin(az)+f*Math.cos(az))*step
  let ix=Math.floor(x),iy=Math.floor(y)
  if(eyeCam){
  if(grid.get(K(ix,iy))?.[2]){
@@ -458,7 +461,7 @@ function keyDown(e){
  e.preventDefault()
  if(e.repeat)return
  if(e.code==='KeyV'){walk.onclick();return}
- if(e.code==='KeyF'&&!eyeCam){cx=selected[0]+.5;cy=selected[1]+.5;orbitHeight=0;scale=Math.min(stage.clientWidth,stage.clientHeight)*.82;paint(true);return}
+ if(e.code==='KeyF'&&!eyeCam){cx=selected[0]+.5;cy=selected[1]+.5;angle=0;tilt=Math.PI/4;incline.value=45;orbitHeight=0;scale=Math.min(stage.clientWidth,stage.clientHeight)*.82;paint(true);return}
  held.add(e.code);if(focus)ensureFrame()
 }
 document.addEventListener('keydown',keyDown)
@@ -541,10 +544,12 @@ async function showLayers(r,box){
  box.append(el('small','','Coverage is sampled after blending. Hidden layers remain in the coverage report.'))
 }
 function inspect(r){
+ clearTimeout(resizeTimer);resetEye();eyePitch=0;tokenCell++;samples.clear()
+
  if(!focus)previous=[cx,cy,scale,angle,tilt,showPlaces.checked,showCoords.checked,showHits.checked,mapMode.value]
  focus=[r[0],r[1]];mapBox.classList.add('inspect');insTools.hidden=false
  showPlaces.checked=showCoords.checked=showHits.checked=false;mapMode.value='terrain'
- incline.min=-82;incline.max=82;angle=0;tilt=.3;incline.value=17;cx=r[0]+.5;cy=r[1]+.5;scale=.87*Math.min(stage.clientHeight,stage.clientWidth)/3
+ incline.min=-82;incline.max=82;angle=0;tilt=Math.PI/4;incline.value=45;cx=r[0]+.5;cy=r[1]+.5;scale=.87*Math.min(stage.clientHeight,stage.clientWidth)/3
  detailsKey='';live++;mesh.material.uniforms.liveOn.value=0;orbitHeight=0;hint();Field.hidden.clear();tabView(false);showGrass.checked=true;rootPlot.checked=false
  let settings=lib.settings
  cellSpacing.value=settings.imingrasssize??20;cellLimit.value=settings.imaxgrasstypespertexure??2
@@ -706,12 +711,13 @@ async function open(resume=false){
  }
 }
 function redraw(){paint();clearTimeout(resizeTimer);resizeTimer=setTimeout(()=>paint(true),110)}
-function pan(dx,dy){cx-=dx*Math.cos(angle)/scale+dy*Math.sin(angle)/scale/Math.cos(tilt);cy-=dx*Math.sin(angle)/scale-dy*Math.cos(angle)/scale/Math.cos(tilt)}
+function pan(dx,dy){const angle=viewAngle();cx-=dx*Math.cos(angle)/scale+dy*Math.sin(angle)/scale/Math.cos(tilt);cy-=dx*Math.sin(angle)/scale-dy*Math.cos(angle)/scale/Math.cos(tilt)}
 labels.onpointerdown=e=>{
  if(e.button!==0||captured())return
  e.preventDefault();labels.focus?.({preventScroll:true});labels.setPointerCapture(e.pointerId)
  drag=[e.clientX,e.clientY,Number(e.altKey||held.has('KeyR')),0]}
-labels.onpointermove=e=>{if(!drag)return;let dx=e.clientX-drag[0],dy=e.clientY-drag[1];drag[0]=e.clientX;drag[1]=e.clientY;drag[3]+=Math.abs(dx)+Math.abs(dy)
+labels.onlostpointercapture=()=>{drag=null}
+labels.onpointermove=e=>{if(!(e.buttons&1))drag=null;if(!drag)return;let dx=e.clientX-drag[0],dy=e.clientY-drag[1];drag[0]=e.clientX;drag[1]=e.clientY;drag[3]+=Math.abs(dx)+Math.abs(dy)
  if(eyeCam){look(dx,dy);return}
  if(drag[2]||held.has('KeyR')||e.altKey){angle+=dx*Math.PI/240;tilt=Math.max(incline.min*Math.PI/180,Math.min(incline.max*Math.PI/180,tilt+dy*Math.PI/320));incline.value=tilt*180/Math.PI}else pan(dx,dy);redraw()}
 labels.oncontextmenu=e=>e.preventDefault()
